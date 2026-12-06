@@ -24,6 +24,7 @@
  * note's scope), and discoverGenerators (vault-wide discovery).
  */
 
+import { generatorsFolder } from "../paths";
 import { evaluateInlineExpression } from "../views/inlineProcessor";
 import { translateDiceExpression } from "../compat/diceCompat";
 import { prefetchUseGraph } from "../resolver/asyncPrefetcher";
@@ -485,14 +486,14 @@ export function createApi(plugin: RandomnessPlugin): RandomnessAPI {
                 entryPath: targetPath,
                 entrySource: mainSource,
                 generatorRoot:
-                    plugin.settings.generatorRoot || undefined,
+                    generatorsFolder(plugin.settings) || undefined,
                 source: asyncSource,
                 basenameResolver,
             });
             const bundle = resolveBundle(targetPath, mainSource, {
                 callerDir: dirname(targetPath),
                 generatorRoot:
-                    plugin.settings.generatorRoot || undefined,
+                    generatorsFolder(plugin.settings) || undefined,
                 source: prefetch.source,
                 basenameResolver,
             });
@@ -563,7 +564,7 @@ export function createApi(plugin: RandomnessPlugin): RandomnessAPI {
                     entryPath: notePath,
                     entrySource: noteSource,
                     generatorRoot:
-                        plugin.settings.generatorRoot || undefined,
+                        generatorsFolder(plugin.settings) || undefined,
                     source: asyncSource,
                 });
                 const bundle = buildInlineBundle("__api__", {
@@ -571,7 +572,7 @@ export function createApi(plugin: RandomnessPlugin): RandomnessAPI {
                     noteSource,
                     source: prefetch.source,
                     generatorRoot:
-                        plugin.settings.generatorRoot || undefined,
+                        generatorsFolder(plugin.settings) || undefined,
                 });
                 inScope = collectTablesFromBundle(
                     bundle.extras,

@@ -17,12 +17,13 @@ version: everything, in one searchable page.
 Prefer to dive straight in:
 
 1. Open **Settings → Randomness**.
-2. Type a folder name in **Generator root** — the folder
-   Randomness searches for your generators (e.g. `Generators`).
+2. Check the **Randomness folder** — the one folder everything
+   Randomness creates lives in (`Randomness` on a new install).
+   Your generators go in its `Generators` sub-folder.
 3. Click **Create folder**, then **Add examples**. This creates a
-   `Randomness Examples` sub-folder holding five small `.rdm`
-   files, three walkthrough notes and a `Start Here` note — every
-   one heavily commented.
+   `Randomness Examples` sub-folder of `Generators` holding five
+   small `.rdm` files, three walkthrough notes and a `Start Here`
+   note — every one heavily commented.
 4. Open a note and add a fenced codeblock like this one:
 
 ````text
@@ -83,8 +84,8 @@ File-level directives, all optional, all before the first
   table (see **Repetitions**).
 - **Use:** import another `.rdm` file's tables into this one's
   scope. The path is tried in order: relative to this file's
-  folder, then `Common/` inside the configured **Generator
-  root**, then the Generator root itself, then as a path from the
+  folder, then `Common/` inside the **Generators folder**, then
+  the Generators folder itself, then as a path from the
   top of your vault. A bare filename with no folder also falls
   back to a vault-wide lookup — see **Referencing generators by
   name**.
@@ -1313,7 +1314,7 @@ than being read as a table call. (The template around it is yours, so
 ### How wikilinks resolve
 
 `[[Note]]` refs resolve the way Obsidian resolves links: relative
-to the calling note's folder, then the Generator root, then as a
+to the calling note's folder, then the Generators folder, then as a
 vault-rooted path (`[[Campaign/Tables^loot]]`), and finally by
 shortest path anywhere in the vault — so a link that works when you
 click it works when you roll it. The `^block-id` picks the table;
@@ -1330,8 +1331,10 @@ the imported table what you want to roll instead.
 ## Card decks
 
 (Added in v1.4.0; block display and card copy buttons in v1.6.0.)
-Folder decks live under `<Generator root>/Decks/<Name>/`, or plain
-`Decks/<Name>/` at the vault root when no Generator root is set —
+Folder decks live under `<Randomness folder>/Decks/<Name>/` (on an
+install from before v1.29 with no Randomness folder set:
+`<Generators folder>/Decks/<Name>/`, or plain `Decks/<Name>/` at the
+vault root) —
 one image per card, an optional `.rdm` dictionary for card text
 (branch on `{$facing}` for tarot-style reversals, or on all four
 orientations with `Turn: quarter`), a `_back` image,
@@ -1634,8 +1637,9 @@ the quotes come out in the result.
 ## Browser pane
 
 The right-sidebar browser shows every generator file (`.rdm`, and
-legacy `.ipt`) under the configured Generator root — or the whole
-vault if no root is set. Click **Roll** next to any table to see
+legacy `.ipt`) in the Generators folder — or the whole vault if
+no Generators folder applies (an older install with no Randomness
+folder and a blank Generators folder). Click **Roll** next to any table to see
 its output in the result panel; click 📋 to copy the inline
 **rdm:** syntax for pasting into a note; click 📍 to pin a table
 to the Favourites section at the top of the tree (it becomes 📌 —
@@ -1766,7 +1770,7 @@ no-op — no duplicate lines.
 
 You don't have to manage full paths. Randomness keeps an index of
 every generator file in your vault — `.rdm` and legacy `.ipt`
-alike, or just those under the Generator root if one is set — so
+alike, or just those in the Generators folder when there is one — so
 you can reference generators two ways:
 
 - **By bare filename in a `Use:` line.** Write `Use: Names.rdm`
@@ -1807,8 +1811,7 @@ generator index"** command.
 (Added in v1.1.0. Needs a **portrait pack** — a folder of layered
 art + `manifest.json`. Click **Settings → Randomness → Install
 Fantasy Portrait Pack** to download one into
-`<Generator root>/fantasy_ink_parts_pack` — or
-`Generators/fantasy_ink_parts_pack` when no root is set. The
+`<Randomness folder>/Portraits/fantasy_ink_parts_pack`. The
 plugin remembers where it landed, so there is no folder field to
 fill in. You can
 also drop a pack into the vault by hand and point a block at it
@@ -2014,7 +2017,7 @@ generator anywhere in your vault without needing a `Use:` line.
   the three constraints reroll until they match and throw after
   `maxTries` (default 400), while `seed` pins the portrait exactly
   and makes constraints inert. `savePng` writes into `opts.folder`
-  (default `Portraits/`) and returns the vault path. `roll`,
+  (default: the Portraits folder) and returns the vault path. `roll`,
   `render`, `savePng` and `name` throw without a pack — check
   `available()` first, which returns `false` rather than throwing.
   `blockSnippet` and `inlineSnippet` are pure string builders and
@@ -2053,17 +2056,59 @@ their row name — **Open reference** is the button on the **Help &
 reference** row, **Install the guide** the button on
 **Beginner's guide**.)
 
+### Folders
+
+(Added in v1.29.0.)
+
+- **Randomness folder** [`Randomness` on a new install; blank on an
+  install from before v1.29] — the one folder everything Randomness
+  creates lives in. It doesn't have to be at the vault root
+  (`TTRPG/Randomness` works). Sub-folders are created the first time
+  something is written into them:
+
+  ```text
+  Randomness/
+      Generators/            your .rdm files
+          Randomness Examples/
+          fantasy-hub/
+      Decks/<Name>/          folder decks + their deck.json
+      Portraits/             PNGs saved from the Portraits tab
+          fantasy_ink_parts_pack/
+      Randomness Guide/
+      Randomness Reference.md
+  ```
+
+  Change it and Randomness offers to move what's already in the old
+  location — one move when you rename the whole folder, item by item
+  otherwise. Moves go through Obsidian, so links to moved files keep
+  working. Nothing moves without you clicking **Move selected**;
+  anything you leave behind stays in your vault, but the Decks tab
+  and the browser only look in the new place. An item whose
+  destination already exists is listed but can't be moved (no
+  merging).
+
+  Blank keeps the original layout: decks in
+  `<Generators folder>/Decks/` (or `Decks/` at the vault root), the
+  guide, the reference note and `Portraits/` at the vault root.
+  Installs that predate the setting stay blank until you set one, so
+  upgrading never moves anything. Once you do set one, the guide and
+  the reference note are moved in from the vault root the next time
+  you open them, rather than written a second time.
+- **Generators folder** [blank = `<Randomness folder>/Generators`] —
+  where your generators live; set it to use an existing folder
+  instead. (This is the setting older versions called **Generator
+  root**, and an existing value is kept.) A `Use:` path that doesn't
+  resolve against the calling note's own folder falls back here.
+  It also *narrows* everything else to that folder: the browser
+  pane, table-name autocomplete, bare-filename `Use:` lookups and
+  `rollUnscoped` stop seeing generator files outside it. Only when
+  no Randomness folder is set and this is blank do they search the
+  whole vault.
+- **Where things go** — a read-only line showing the folders
+  currently in use.
+
 ### Behaviour
 
-- **Generator root** [empty] — vault-relative folder to search when
-  a `Use:` path doesn't resolve against the calling note's own
-  folder. Setting it also *narrows* everything else to that folder:
-  the browser pane, table-name autocomplete, bare-filename `Use:`
-  lookups and `rollUnscoped` all stop seeing generator files
-  outside it. Left blank, they search the whole vault. It decides
-  where the plugin puts things too: decks land in
-  `<Generator root>/Decks/`, installed content and portrait packs
-  directly under the root.
 - **Default formatting** [HTML (rich)] — how the bold/italic/
   underline filters render for a generator with no `Formatting:`
   directive. The other option is Plain text, which uses plain-text
@@ -2119,14 +2164,16 @@ Buttons rather than settings. Nothing is downloaded until clicked.
   refreshes them.
 - **Help & reference** — open this document as a note.
 - **Create folder** / **Add example generators** — create the
-  Generator root and seed it with commented example `.rdm` files.
+  Generators folder and seed it with commented example `.rdm` files.
 - **Install Fantasy Portrait Pack** — download a portrait pack into
-  `<Generator root>/fantasy_ink_parts_pack`, or
-  `Generators/fantasy_ink_parts_pack` with no root set. There is no
-  folder field to fill in: the plugin records where the pack landed.
+  `<Randomness folder>/Portraits/fantasy_ink_parts_pack` (with no
+  Randomness folder set: `<Generators folder>/fantasy_ink_parts_pack`,
+  or `Generators/fantasy_ink_parts_pack`). There is no folder field
+  to fill in: the plugin records where the pack landed, and updates
+  the record if you move it with the Randomness folder.
 - **Install Fantasy Hub content** — the bundled generator library.
 - **Example decks** — Playing cards, Tarot, or Weather, each
-  downloaded into `<Generator root>/Decks/` on click.
+  downloaded into the Decks folder on click.
 - **Browse community generators** / **Share your own generators** —
   open GitHub in a browser.
 

@@ -2,6 +2,38 @@
 
 All notable changes to the Randomness plugin.
 
+## Unreleased
+
+### Added
+- **One Randomness folder for everything the plugin creates.**
+  Settings → Randomness → **Randomness folder** (it doesn't have to
+  sit at the vault root). Sub-folders appear the first time they're
+  needed: `Generators/` (with `Randomness Examples/` and
+  `fantasy-hub/`), `Decks/<Name>/`, `Portraits/` (with the portrait
+  pack), `Randomness Guide/` and `Randomness Reference.md`. A **Where
+  things go** line shows the folders in use.
+- **Moving content when you change it.** Changing the folder
+  offers to move what's in the old location: one move for a renamed
+  Randomness folder, item by item otherwise, each with a checkbox.
+  Moves go through Obsidian so links keep working, and the recorded
+  portrait-pack path follows. Nothing moves without **Move
+  selected**, and nothing is merged into a folder that already
+  exists.
+
+### Changed
+- **Generator root is now "Generators folder"** — an optional
+  override. Blank means `<Randomness folder>/Generators`. An existing
+  value is kept and still wins.
+
+### Upgrading
+- **Existing installs don't move.** An install from before this
+  version has no Randomness folder, and with none set every location
+  is exactly what it was in 1.28.0. Only a brand-new install (no
+  saved settings and no Randomness content already in the vault)
+  starts with `Randomness`. Once you set a folder, the guide and the
+  reference note move in from the vault root the next time you open
+  them, rather than being written twice.
+
 ## 1.28.0
 
 ### Added

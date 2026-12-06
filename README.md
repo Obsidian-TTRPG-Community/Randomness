@@ -70,7 +70,7 @@ Tonight you drink at `rdm:[@taverns]⟹The Drunken Goblin`.
   survives the full community stress-test corpus.
 - **Zero-friction sharing** — `Use:` other files or notes
   (wikilinks resolve like Obsidian links), auto-discovery of
-  tables by name under your Generator root, and autocomplete
+  tables by name in your Generators folder, and autocomplete
   that adds imports for you.
 - **Generator browser** — a sidebar pane with every generator in
   your vault: roll, copy an inline call, pin favourites. Tabs

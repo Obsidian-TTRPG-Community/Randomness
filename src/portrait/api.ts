@@ -21,6 +21,7 @@
  * real compose per try.
  */
 
+import { portraitsFolder } from "../paths";
 import { Notice } from "obsidian";
 import type RandomnessPlugin from "../views/main";
 import {
@@ -77,7 +78,8 @@ export interface PortraitAPI {
     /**
      * Rasterise to PNG in the vault; returns the vault path.
      * Accepts a PortraitResult (uses its svg) or a bare recipe
-     * (renders first). Folder defaults to "Portraits".
+     * (renders first). Folder defaults to the Portraits folder
+     * (`<Randomness folder>/Portraits`, or `Portraits` on a legacy install).
      */
     savePng(
         portrait: PortraitResult | PortraitRecipe,
@@ -217,7 +219,7 @@ export function createPortraitApi(plugin: RandomnessPlugin): PortraitAPI {
             const path = await saveComposedPng(
                 plugin,
                 composedLike as Composed,
-                opts.folder ?? "Portraits"
+                opts.folder ?? portraitsFolder(plugin.settings)
             );
             new Notice(`Portrait saved: ${path}`);
             return path;

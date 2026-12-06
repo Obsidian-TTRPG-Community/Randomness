@@ -12,6 +12,7 @@
 
 import {
     App,
+    Modal,
     Notice,
     PluginSettingTab,
     Setting,
@@ -19,8 +20,28 @@ import {
     normalizePath,
 } from "obsidian";
 import type RandomnessPlugin from "./main";
-import { EXAMPLE_FILES, EXAMPLES_README, EXAMPLES_SUBFOLDER } from "../examples";
-import { GUIDE_FILES, GUIDE_FOLDER } from "./guideContent";
+import { EXAMPLE_FILES, EXAMPLES_README } from "../examples";
+import { GUIDE_FILES } from "./guideContent";
+import {
+    examplesFolder,
+    fantasyHubFolder,
+    FolderSettings,
+    generatorsFolder,
+    guideFolder,
+    portraitPackInstallFolder,
+    randomnessFolder,
+    rebasePath,
+    Relocation,
+    portraitsFolder,
+} from "../paths";
+import {
+    adoptLegacy,
+    ensureFolder,
+    LEGACY_GUIDE_FOLDER,
+    moveItem,
+    pendingMoves,
+    PendingMove,
+} from "../folderMoves";
 import { BROWSER_TABS, BROWSER_TAB_LABELS } from "./browserTabs";
 import type { FavouritesSort } from "./pinnedTables";
 
@@ -38,7 +59,24 @@ function errorMessage(e: unknown): string {
 
 export interface RandomnessSettings {
     /**
-     * Vault-relative folder where shared generators live. `Use:` paths
+     * The Randomness folder: everything the plugin creates lives under
+     * it (Generators/, Decks/, Portraits/, Randomness Guide/, the
+     * reference note), sub-folders made on first use. See src/paths.ts.
+     *
+     * `""` = the pre-1.29 layout (vault root / Generator root), which is
+     * what every existing install keeps until the user sets one —
+     * `Object.assign(DEFAULT_SETTINGS, stored)` fills this missing key
+     * with `""`, so the default here MUST stay empty. Fresh installs
+     * (no data.json at all) get "Randomness" in loadSettings instead.
+     */
+    randomnessFolder: string;
+    /**
+     * Optional override for the Generators folder. When blank, the
+     * Generators folder is `<Randomness folder>/Generators` (or, on a
+     * legacy install with no Randomness folder, the whole vault).
+     * Read it through `generatorsFolder(settings)`, never directly.
+     *
+     * Original meaning (still true): vault-relative folder where shared generators live. `Use:` paths
      * that don't resolve against the current note's directory fall back
      * to here.
      *
@@ -187,6 +225,7 @@ export interface RandomnessSettings {
 }
 
 export const DEFAULT_SETTINGS: RandomnessSettings = {
+    randomnessFolder: "",
     generatorRoot: "",
     defaultFormatting: "html",
     stableCodeblockSeeds: false,
@@ -272,121 +311,7 @@ export class RandomnessSettingsTab extends PluginSettingTab {
                     })
             );
 
-        new Setting(containerEl)
-            .setName("Generator root")
-            .setDesc(
-                "Vault-relative folder to search when a Use: path doesn't " +
-                    "resolve against the note's own folder. Leave blank to " +
-                    "only resolve relative to the calling note."
-            )
-            .addText((text) => {
-                text
-                    .setPlaceholder("Generators")
-                    .setValue(this.plugin.settings.generatorRoot)
-                    .onChange(async (value) => {
-                        // Route the user's typed path through Obsidian's
-                        // normalizePath — handles Unicode quirks, trims
-                        // whitespace, normalises separators. Standard
-                        // recommendation from the plugin review process.
-                        // Empty input stays empty (means "no fallback").
-                        const trimmed = value.trim();
-                        this.plugin.settings.generatorRoot =
-                            trimmed === "" ? "" : normalizePath(trimmed);
-                        await this.plugin.saveSettings();
-                    });
-                // The rows below (create-folder / examples / install
-                // destinations) depend on this value, but re-rendering
-                // inside onChange would rebuild the panel on EVERY
-                // keystroke — destroying this input and dropping focus
-                // after one character. Refresh once, when the user
-                // leaves the field.
-                text.inputEl.addEventListener("blur", () => {
-                    this.display();
-                });
-            });
-
-        // ─── Folder setup helpers ──────────────────────────────────
-        //
-        // Two convenience actions that make first-time setup easier:
-        //   - Create the Generator root folder if it doesn't exist yet
-        //   - Seed it with example generators that demonstrate features
-        //
-        // Both depend on the Generator root setting above. If it's
-        // empty we show a disabled state with a hint; if the folder
-        // already exists we say so and offer just the seed-examples
-        // action.
-
-        const rootPath = this.plugin.settings.generatorRoot;
-        const vault = this.plugin.app.vault;
-        const folderExists =
-            rootPath !== "" &&
-            vault.getAbstractFileByPath(rootPath) !== null;
-
-        if (rootPath === "") {
-            // No path configured — show a helpful note instead of a
-            // dead button. This avoids the "what happens if I click
-            // this?" ambiguity.
-            new Setting(containerEl)
-                .setName("Create folder & add examples")
-                .setDesc(
-                    "Type a path in Generator root above first, then " +
-                        "buttons appear here to create the folder and " +
-                        "seed it with example generators."
-                );
-        } else if (!folderExists) {
-            new Setting(containerEl)
-                .setName("Create folder")
-                .setDesc(
-                    `The folder "${rootPath}" doesn't exist yet. Click ` +
-                        "to create it in your vault."
-                )
-                .addButton((btn) =>
-                    btn
-                        .setButtonText("Create folder")
-                        .setCta()
-                        .onClick(async () => {
-                            try {
-                                await vault.createFolder(rootPath);
-                                new Notice(
-                                    `Created folder: ${rootPath}`
-                                );
-                                this.display(); // refresh — folder exists now
-                            } catch (e: unknown) {
-                                new Notice(
-                                    `Couldn't create folder: ${errorMessage(e)}`
-                                );
-                            }
-                        })
-                );
-        } else {
-            // Folder exists — offer to seed examples. We don't auto-
-            // detect whether examples are already present and skip;
-            // overwriting is fine if the user clicks twice, and
-            // detecting "do these files already match the bundled
-            // versions" is more complexity than it's worth.
-            new Setting(containerEl)
-                .setName("Add example generators")
-                .setDesc(
-                    "Create a " +
-                        `"${EXAMPLES_SUBFOLDER}" sub-folder inside ` +
-                        `"${rootPath}" and fill it with a beginner ` +
-                        "tutorial: example .rdm generators plus walkthrough " +
-                        "notes covering all four ways to use Randomness " +
-                        "(inline in a note, a codeblock in a note, .rdm " +
-                        "files, and referencing a .rdm file from a note). " +
-                        "Every file is heavily commented. Safe to click " +
-                        "multiple times — existing files with the same " +
-                        "names will be overwritten."
-                )
-                .addButton((btn) =>
-                    btn
-                        .setButtonText("Add examples")
-                        .onClick(async () => {
-                            await this.seedExampleGenerators(rootPath);
-                        })
-                );
-        }
-
+        this.renderFolderSettings(containerEl);
 
         // ─── Starter content ───────────────────────────────────
         //
@@ -395,14 +320,14 @@ export class RandomnessSettingsTab extends PluginSettingTab {
         // silently overrides it for self-hosted packs), then the
         // Fantasy Hub generators + templates which use them.
 
-        // Everything the plugin installs lives under the user's
-        // Generator root — installs stay grouped where the user chose.
-        // A pack that's ALREADY installed keeps working wherever its
-        // configured path points (e.g. older root-level installs);
-        // fresh installs land under <root>/fantasy_ink_parts_pack and
-        // the setting records the location.
-        const contentRoot = this.plugin.settings.generatorRoot || "Generators";
-        let packPath = `${contentRoot}/fantasy_ink_parts_pack`;
+        // Everything the plugin installs lives under the Randomness
+        // folder (legacy installs: the Generator root) — see
+        // src/paths.ts. A pack that's ALREADY installed keeps working
+        // wherever its configured path points (e.g. older root-level
+        // installs); fresh installs land at portraitPackInstallFolder
+        // and the setting records the location.
+        const freshPackPath = portraitPackInstallFolder(this.plugin.settings);
+        let packPath = freshPackPath;
 
         const packSetting = new Setting(containerEl)
             .setName("Install Fantasy Portrait Pack")
@@ -532,8 +457,7 @@ export class RandomnessSettingsTab extends PluginSettingTab {
                 "templater-obsidian",
                 "templates_folder"
             )) as string | undefined;
-            const root = this.plugin.settings.generatorRoot || "Generators";
-            const generatorsDest = `${root}/fantasy-hub`;
+            const generatorsDest = fantasyHubFolder(this.plugin.settings);
             const templatesDest = templaterFolder
                 ? `${templaterFolder}/Fantasy Hub`
                 : `${generatorsDest}/templates`;
@@ -1019,26 +943,276 @@ export class RandomnessSettingsTab extends PluginSettingTab {
      * gives us. Showing a Notice for each outcome would be too
      * chatty; we show one summary Notice at the end.
      */
+    /** Folder settings as they were when the panel was last drawn. */
+    private folderSnapshot: FolderSettings = {};
+
     /**
-     * Write the beginner's guide notes into a "Randomness Guide"
-     * folder at the vault root. Existing notes are refreshed
+     * Folders: the Randomness folder (everything the plugin creates),
+     * the optional Generators-folder override, a one-line map of where
+     * things currently go, and the create-folder / add-examples helper.
+     * Path rules live in src/paths.ts.
+     */
+    private renderFolderSettings(containerEl: HTMLElement): void {
+        const settings = this.plugin.settings;
+        this.folderSnapshot = {
+            randomnessFolder: settings.randomnessFolder,
+            generatorRoot: settings.generatorRoot,
+        };
+        const rf = randomnessFolder(settings);
+        const vault = this.plugin.app.vault;
+
+        new Setting(containerEl)
+            .setName("Randomness folder")
+            .setDesc(
+                rf !== ""
+                    ? "Everything Randomness creates goes in here, in " +
+                          "sub-folders made the first time they're needed: " +
+                          "Generators, Decks, Portraits, Randomness Guide " +
+                          "and the reference note. Change it and you'll be " +
+                          "offered to move what's already there."
+                    : "Not set — Randomness is using its original layout " +
+                          "(decks, guide, reference note and portraits at " +
+                          "the vault root or under the Generators folder). " +
+                          'Set one (e.g. "Randomness") to keep everything ' +
+                          "Randomness creates in one place; you'll be " +
+                          "offered to move what's already there."
+            )
+            .addText((text) => {
+                text.setPlaceholder("Randomness")
+                    .setValue(settings.randomnessFolder ?? "")
+                    .onChange(async (value) => {
+                        const trimmed = value.trim();
+                        settings.randomnessFolder =
+                            trimmed === "" ? "" : normalizePath(trimmed);
+                        await this.plugin.saveSettings();
+                    });
+                // Re-render (and offer moves) once, when the user
+                // leaves the field — rebuilding inside onChange would
+                // destroy this input after one keystroke.
+                text.inputEl.addEventListener(
+                    "blur",
+                    () => void this.commitFolderChange()
+                );
+            });
+
+        new Setting(containerEl)
+            .setName("Generators folder")
+            .setDesc(
+                (rf !== ""
+                    ? `Leave blank to use "${rf}/Generators". `
+                    : "Leave blank to list generators from the whole vault. ") +
+                    "Set it to point at an existing folder of generators " +
+                    "instead. The Generators tab lists this folder, and " +
+                    "Use: paths that don't resolve against the note's own " +
+                    "folder fall back to it."
+            )
+            .addText((text) => {
+                text.setPlaceholder(rf !== "" ? `${rf}/Generators` : "Generators")
+                    .setValue(settings.generatorRoot)
+                    .onChange(async (value) => {
+                        // normalizePath per the plugin review guidelines;
+                        // empty stays empty (= derive / whole vault).
+                        const trimmed = value.trim();
+                        settings.generatorRoot =
+                            trimmed === "" ? "" : normalizePath(trimmed);
+                        await this.plugin.saveSettings();
+                    });
+                text.inputEl.addEventListener(
+                    "blur",
+                    () => void this.commitFolderChange()
+                );
+            });
+
+        const gens = generatorsFolder(settings);
+        const where = (p: string): string => (p === "" ? "vault root" : p);
+        new Setting(containerEl)
+            .setName("Where things go")
+            .setDesc(
+                `Generators: ${gens === "" ? "anywhere in the vault" : gens}` +
+                    ` · Decks: ${where(this.plugin.decks?.decksFolderPath() ?? "Decks")}` +
+                    ` · Portraits: ${portraitsFolder(settings)}` +
+                    ` · Guide: ${guideFolder(settings)}`
+            );
+
+        // ─── Folder setup helpers ──────────────────────────────────
+        // Create the Generators folder if it doesn't exist yet, then
+        // offer to seed it with example generators.
+        const folderExists =
+            gens !== "" && vault.getAbstractFileByPath(gens) !== null;
+
+        if (gens === "") {
+            // No folder configured — a hint instead of a dead button.
+            new Setting(containerEl)
+                .setName("Create folder & add examples")
+                .setDesc(
+                    "Set a Randomness folder or Generators folder above " +
+                        "first, then buttons appear here to create the " +
+                        "folder and seed it with example generators."
+                );
+        } else if (!folderExists) {
+            new Setting(containerEl)
+                .setName("Create folder")
+                .setDesc(
+                    `The folder "${gens}" doesn't exist yet. Click ` +
+                        "to create it in your vault."
+                )
+                .addButton((btn) =>
+                    btn
+                        .setButtonText("Create folder")
+                        .setCta()
+                        .onClick(async () => {
+                            try {
+                                await ensureFolder(this.plugin.app, gens);
+                                new Notice(`Created folder: ${gens}`);
+                                this.display(); // folder exists now
+                            } catch (e: unknown) {
+                                new Notice(
+                                    `Couldn't create folder: ${errorMessage(e)}`
+                                );
+                            }
+                        })
+                );
+        } else {
+            // Folder exists — offer to seed examples. Re-clicking just
+            // overwrites the bundled files; that's fine.
+            new Setting(containerEl)
+                .setName("Add example generators")
+                .setDesc(
+                    "Create a " +
+                        `"${examplesFolder(settings)}" folder and fill it ` +
+                        "with a beginner tutorial: example .rdm generators " +
+                        "plus walkthrough notes covering all four ways to " +
+                        "use Randomness (inline in a note, a codeblock in " +
+                        "a note, .rdm files, and referencing a .rdm file " +
+                        "from a note). Every file is heavily commented. " +
+                        "Safe to click multiple times — existing files " +
+                        "with the same names will be overwritten."
+                )
+                .addButton((btn) =>
+                    btn
+                        .setButtonText("Add examples")
+                        .onClick(async () => {
+                            await this.seedExampleGenerators();
+                        })
+                );
+        }
+    }
+
+    /**
+     * A folder field lost focus. If the folder settings actually
+     * changed, re-point everything (deck cache, generator index, open
+     * browser views) and offer to move existing content from the old
+     * locations. Never moves anything without the user's say-so.
+     */
+    private async commitFolderChange(): Promise<void> {
+        const before = this.folderSnapshot;
+        const after: FolderSettings = {
+            randomnessFolder: this.plugin.settings.randomnessFolder,
+            generatorRoot: this.plugin.settings.generatorRoot,
+        };
+        const same =
+            randomnessFolder(before) === randomnessFolder(after) &&
+            generatorsFolder(before) === generatorsFolder(after);
+        if (same) {
+            this.display();
+            return;
+        }
+        const moves: PendingMove[] = await pendingMoves(
+            this.plugin.app,
+            before,
+            after
+        ).catch(() => []);
+        await this.afterFoldersChanged();
+        this.display();
+        if (moves.length > 0) {
+            new MoveContentsModal(this.app, moves, (chosen) =>
+                this.applyMoves(chosen)
+            ).open();
+        }
+    }
+
+    /** Re-point caches and views at the current folder settings. */
+    private async afterFoldersChanged(): Promise<void> {
+        try {
+            await this.plugin.decks?.resetForFolderChange();
+        } catch {
+            // Decks will re-list on the next vault event anyway.
+        }
+        try {
+            this.plugin.vaultIndex?.invalidate();
+        } catch {
+            // Lazily rebuilt on next lookup regardless.
+        }
+        const leaves =
+            this.plugin.app.workspace?.getLeavesOfType?.(
+                "randomness-browser-view"
+            ) ?? [];
+        for (const leaf of leaves) {
+            const view = leaf.view as unknown as {
+                refresh?: () => Promise<void>;
+            };
+            void view?.refresh?.();
+        }
+    }
+
+    /** Move what the user ticked, then fix up anything that pointed into it. */
+    private async applyMoves(chosen: PendingMove[]): Promise<void> {
+        const moved: Relocation[] = [];
+        const problems: string[] = [];
+        for (const m of chosen) {
+            if (m.blocked) continue;
+            const outcome = await moveItem(this.plugin.app, m);
+            if (outcome === "moved") moved.push(m);
+            else if (outcome !== "missing") {
+                problems.push(
+                    `${m.label} (${outcome === "blocked" ? `"${m.to}" already exists` : "move failed"})`
+                );
+            }
+        }
+        if (moved.length > 0) {
+            // The portrait pack path is recorded, not derived — follow it.
+            const pack = this.plugin.settings.portraitPackPath;
+            const rebased = rebasePath(pack, moved);
+            if (rebased !== pack) {
+                this.plugin.settings.portraitPackPath = rebased;
+                await this.plugin.saveSettings();
+            }
+            await this.afterFoldersChanged();
+        }
+        new Notice(
+            (moved.length > 0
+                ? `Randomness: moved ${moved.map((m) => m.label).join(", ")}.`
+                : "Randomness: nothing was moved.") +
+                (problems.length > 0 ? ` Not moved: ${problems.join("; ")}.` : ""),
+            8000
+        );
+        this.display();
+    }
+
+    /**
+     * Write the beginner's guide notes into the guide folder
+     * (`<Randomness folder>/Randomness Guide`, or the vault root on a
+     * legacy install). Existing notes are refreshed
      * (vault.modify) so re-running after an update picks up new
      * content; user edits to guide notes are overwritten — they're
      * documentation, and the button says so.
      */
     private async seedGuide(): Promise<void> {
         const { vault } = this.plugin.app;
-        try {
-            if (!(await vault.adapter.exists(GUIDE_FOLDER))) {
-                await vault.createFolder(GUIDE_FOLDER);
-            }
-        } catch {
-            // Folder may already exist — vault.createFolder throws on
-            // duplicates in some versions; proceed either way.
+        const folder = guideFolder(this.plugin.settings);
+        // A pre-1.29 guide sits at the vault root. Once a Randomness
+        // folder is set, move it in (links to it follow) rather than
+        // leave a stale copy behind that never gets refreshed again.
+        if (
+            folder !== LEGACY_GUIDE_FOLDER &&
+            vault.getAbstractFileByPath(folder) === null
+        ) {
+            await adoptLegacy(this.plugin.app, LEGACY_GUIDE_FOLDER, folder);
         }
+        await ensureFolder(this.plugin.app, folder);
         let written = 0;
         for (const f of GUIDE_FILES) {
-            const path = `${GUIDE_FOLDER}/${f.name}`;
+            const path = `${folder}/${f.name}`;
             try {
                 const existing = vault.getAbstractFileByPath(path);
                 if (existing instanceof TFile) {
@@ -1053,19 +1227,18 @@ export class RandomnessSettingsTab extends PluginSettingTab {
         }
         new Notice(
             `Randomness: guide installed — ${written} notes in ` +
-                `"${GUIDE_FOLDER}". Start with "Start Here".`
+                `"${folder}". Start with "Start Here".`
         );
-        const start = vault.getAbstractFileByPath(
-            `${GUIDE_FOLDER}/Start Here.md`
-        );
+        const start = vault.getAbstractFileByPath(`${folder}/Start Here.md`);
         if (start instanceof TFile) {
             await this.plugin.app.workspace.getLeaf(true).openFile(start);
         }
     }
 
-    private async seedExampleGenerators(root: string): Promise<void> {
+    private async seedExampleGenerators(): Promise<void> {
         const vault = this.plugin.app.vault;
-        const folder = normalizePath(`${root}/${EXAMPLES_SUBFOLDER}`);
+        const folder = normalizePath(examplesFolder(this.plugin.settings));
+        await ensureFolder(this.plugin.app, folder);
         let created = 0;
         let updated = 0;
         const errors: string[] = [];
@@ -1210,5 +1383,73 @@ function rerenderMarkdownViews(app: App): void {
     } catch {
         // Best-effort: a failed rerender just means the user reopens
         // the note to see the change.
+    }
+}
+
+/**
+ * "Move Randomness content?" — shown after a folder setting changes
+ * and something exists at an old location. One checkbox per item
+ * (blocked ones listed but disabled). Moves go through Obsidian's
+ * file manager, so links to moved files keep working.
+ */
+export class MoveContentsModal extends Modal {
+    private picks: Map<PendingMove, boolean>;
+
+    constructor(
+        app: App,
+        private moves: PendingMove[],
+        private onMove: (chosen: PendingMove[]) => Promise<void>
+    ) {
+        super(app);
+        this.picks = new Map(moves.map((m) => [m, !m.blocked]));
+    }
+
+    onOpen(): void {
+        const { contentEl } = this;
+        this.titleEl.setText("Move existing Randomness content?");
+        const intro = contentEl.ownerDocument.createElement("p");
+        contentEl.appendChild(intro);
+        intro.textContent =
+            "Randomness now looks in the new location. These still sit " +
+            "in the old one — anything you leave behind stays in your " +
+            "vault but won't show in the Decks tab or the generator " +
+            "browser. Links to moved files are updated.";
+        for (const m of this.moves) {
+            const s = new Setting(contentEl)
+                .setName(m.label)
+                .setDesc(
+                    `${m.from} → ${m.to}` +
+                        (m.blocked ? " (can't move: the destination already exists)" : "")
+                );
+            s.addToggle((t) =>
+                t
+                    .setValue(!m.blocked)
+                    .setDisabled(m.blocked)
+                    .onChange((v) => {
+                        this.picks.set(m, v);
+                    })
+            );
+        }
+        new Setting(contentEl)
+            .addButton((b) =>
+                b.setButtonText("Leave them where they are").onClick(() => this.close())
+            )
+            .addButton((b) =>
+                b
+                    .setButtonText("Move selected")
+                    .setCta()
+                    .onClick(() => {
+                        const chosen = this.moves.filter(
+                            (m) => this.picks.get(m) === true
+                        );
+                        this.close();
+                        void this.onMove(chosen);
+                    })
+            );
+    }
+
+    onClose(): void {
+        const { contentEl } = this;
+        while (contentEl.firstChild) contentEl.removeChild(contentEl.firstChild);
     }
 }

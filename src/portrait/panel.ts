@@ -15,6 +15,7 @@
  * tooltip) — names come from the engine via names.ts.
  */
 
+import { portraitsFolder } from "../paths";
 import { Notice } from "obsidian";
 import type RandomnessPlugin from "../views/main";
 import {
@@ -38,15 +39,17 @@ import {
     setWidthPx,
 } from "./ui";
 
-/** Vault folder pane exports land in (created on demand). */
-const PANE_PNG_FOLDER = "Portraits";
 
 async function pngToClipboard(
     plugin: RandomnessPlugin,
     composed: Composed
 ): Promise<void> {
     try {
-        const path = await saveComposedPng(plugin, composed, PANE_PNG_FOLDER);
+        const path = await saveComposedPng(
+            plugin,
+            composed,
+            portraitsFolder(plugin.settings)
+        );
         const name = path.split("/").pop() ?? path;
         const embed = `![[${name}]]`;
         await navigator.clipboard.writeText(embed);
@@ -86,7 +89,7 @@ function renderTile(
     overlayIconButton(
         art,
         "image-down",
-        `Save PNG into ${PANE_PNG_FOLDER}/ and copy ![[name]] to the clipboard`,
+        `Save PNG into ${portraitsFolder(plugin.settings)}/ and copy ![[name]] to the clipboard`,
         "top-left",
         () => void pngToClipboard(plugin, composed)
     );
@@ -258,7 +261,7 @@ export function renderBuilderTab(
                 overlayIconButton(
                     art,
                     "image-down",
-                    `Save PNG into ${PANE_PNG_FOLDER}/ and copy ![[name]] to the clipboard`,
+                    `Save PNG into ${portraitsFolder(plugin.settings)}/ and copy ![[name]] to the clipboard`,
                     "top-left",
                     () => void pngToClipboard(plugin, composed)
                 );

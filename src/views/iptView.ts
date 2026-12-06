@@ -31,6 +31,7 @@
  *    Obsidian pattern for this is `leaf.setViewState({ type: "markdown" })`.
  */
 
+import { generatorsFolder } from "../paths";
 import {
     TextFileView,
     WorkspaceLeaf,
@@ -197,13 +198,13 @@ export class IptView extends TextFileView implements HoverParent {
         const prefetch = await prefetchUseGraph({
             entryPath: notePath,
             entrySource: this.data,
-            generatorRoot: settings.generatorRoot || undefined,
+            generatorRoot: generatorsFolder(settings) || undefined,
             source: asyncSource,
         });
 
         const bundle = resolveBundle(notePath, this.data, {
             callerDir: dirOf(notePath),
-            generatorRoot: settings.generatorRoot || undefined,
+            generatorRoot: generatorsFolder(settings) || undefined,
             source: prefetch.source,
         });
 

@@ -11,10 +11,13 @@
  * the plugin ships new content) and opens it.
  */
 
+import { referencePath } from "../paths";
+import { adoptLegacy, ensureFolder } from "../folderMoves";
 import { Notice, TFile, normalizePath } from "obsidian";
 import { REFERENCE_MARKDOWN, REFERENCE_VERSION } from "./referenceContent";
 import type RandomnessPlugin from "./main";
 
+/** Legacy (vault-root) location; the live one is `referencePath(settings)`. */
 export const REFERENCE_PATH = "Randomness Reference.md";
 
 /** Full note content, version-stamped for the refresh check. */
@@ -31,8 +34,18 @@ export function referenceFileContent(): string {
 export async function openReferenceView(
     plugin: RandomnessPlugin
 ): Promise<void> {
-    const path = normalizePath(REFERENCE_PATH);
+    const path = normalizePath(referencePath(plugin.settings));
     const vault = plugin.app.vault;
+    // A pre-1.29 reference note sits at the vault root; once a
+    // Randomness folder is set, move it in (links follow) rather than
+    // write a second copy that the old one would then never match.
+    if (
+        path !== REFERENCE_PATH &&
+        vault.getAbstractFileByPath(path) === null &&
+        (await adoptLegacy(plugin.app, REFERENCE_PATH, path))
+    ) {
+        new Notice(`Randomness: moved the reference note to "${path}".`);
+    }
     const existing = vault.getAbstractFileByPath(path);
 
     if (existing instanceof TFile) {
@@ -52,6 +65,7 @@ export async function openReferenceView(
         );
         return;
     } else {
+        await ensureFolder(plugin.app, path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
         await vault.create(path, referenceFileContent());
     }
 

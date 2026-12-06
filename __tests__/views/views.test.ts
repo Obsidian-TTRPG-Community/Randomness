@@ -25,6 +25,7 @@ import {
     DEFAULT_SETTINGS,
     RandomnessSettings,
     RandomnessSettingsTab,
+    MoveContentsModal,
     stableSeedFor,
 } from "../../src/views/settings";
 import { vaultFileSource } from "../../src/views/vaultFileSource";
@@ -143,6 +144,8 @@ function fakeCtx(sourcePath: string): any {
 describe("settings: defaults", () => {
     test("DEFAULT_SETTINGS has all expected fields", () => {
         expect(DEFAULT_SETTINGS).toEqual({
+            // MUST stay "" — existing installs inherit it (see paths.ts).
+            randomnessFolder: "",
             generatorRoot: "",
             defaultFormatting: "html",
             stableCodeblockSeeds: false,
@@ -174,6 +177,7 @@ describe("settings: load merge", () => {
     test("fully-stored settings round-trip cleanly", async () => {
         const p = fakePlugin();
         p.settings = {
+            randomnessFolder: "",
             generatorRoot: "Generators",
             defaultFormatting: "text",
             stableCodeblockSeeds: true,
@@ -193,6 +197,7 @@ describe("settings: load merge", () => {
         await p.saveSettings();
         await p.loadSettings();
         expect(p.settings).toEqual({
+            randomnessFolder: "",
             generatorRoot: "Generators",
             defaultFormatting: "text",
             stableCodeblockSeeds: true,
@@ -252,6 +257,37 @@ describe("settings: tab UI doesn't throw", () => {
         // in our code, never actually calls Plugin methods.
         const tab = new RandomnessSettingsTab(p.app as any, p as never);
         expect(() => tab.display()).not.toThrow();
+    });
+
+    test("display() with a Randomness folder set (and with an override) doesn't throw", () => {
+        for (const settings of [
+            { randomnessFolder: "Randomness" },
+            { randomnessFolder: "Randomness", generatorRoot: "My Gens" },
+        ]) {
+            const p = fakePlugin({ settings });
+            (p.app.vault as any).getAbstractFileByPath = () => null;
+            const tab = new RandomnessSettingsTab(p.app as any, p as never);
+            expect(() => tab.display()).not.toThrow();
+        }
+    });
+
+    test("MoveContentsModal moves only ticked, unblocked items", async () => {
+        const moves = [
+            { label: "Decks", from: "Decks", to: "R/Decks", blocked: false },
+            { label: "Portraits", from: "Portraits", to: "R/Portraits", blocked: true },
+        ];
+        const got: unknown[] = [];
+        const modal = new MoveContentsModal({} as any, moves, async (c) => {
+            got.push(...c);
+        });
+        modal.open();
+        const btn = [...modal.contentEl.querySelectorAll("button")].find(
+            (b) => b.textContent === "Move selected"
+        );
+        expect(btn).toBeDefined();
+        btn!.click();
+        await Promise.resolve();
+        expect(got).toEqual([moves[0]]);
     });
 
     test("imports normalizePath from obsidian (review-process requirement)", async () => {

@@ -4,7 +4,7 @@ Made a great table? Use it everywhere.
 
 ## The zero-setup way
 
-If a table lives in a `.rdm` file under your **Generator root**
+If a table lives in a `.rdm` file in your **Generators folder**
 (Settings → Randomness), just call it by name from any note —
 the `Weather` table you made in chapter 05, for example:
 

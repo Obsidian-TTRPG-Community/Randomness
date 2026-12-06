@@ -37,6 +37,7 @@
  * refresh the available tables.
  */
 
+import { generatorsFolder } from "../paths";
 import {
     App,
     Editor,
@@ -430,7 +431,7 @@ export class TableAutocomplete extends EditorSuggest<TableSuggestion> {
                 entryPath: file.path,
                 entrySource: source,
                 generatorRoot:
-                    this.plugin.settings.generatorRoot || undefined,
+                    generatorsFolder(this.plugin.settings) || undefined,
                 source: asyncSource,
             });
             const bundle = buildInlineBundle("__inline_autocomplete__", {
@@ -438,7 +439,7 @@ export class TableAutocomplete extends EditorSuggest<TableSuggestion> {
                 noteSource: source,
                 source: prefetch.source,
                 generatorRoot:
-                    this.plugin.settings.generatorRoot || undefined,
+                    generatorsFolder(this.plugin.settings) || undefined,
             });
             tables = collectTablesFromBundle(
                 bundle.extras,

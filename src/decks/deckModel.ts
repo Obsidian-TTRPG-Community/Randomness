@@ -1,7 +1,7 @@
 /**
  * Persistent decks — pure model (design: docs/persistent-decks-design.md).
  *
- * A folder deck is `<Generator Root>/Decks/<Name>/`: card images
+ * A folder deck is `<Decks folder>/<Name>/` (src/paths.ts): card images
  * (one image = one card), an optional `.rdm` file (textual cards,
  * `Type: Dictionary` recommended), and a `deck.json` holding the
  * deck's settings + drawn/remaining state so the folder is fully

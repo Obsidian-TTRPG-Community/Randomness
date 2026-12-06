@@ -88,6 +88,77 @@ describe("reference note", () => {
     });
 });
 
+describe("reference note with a Randomness folder", () => {
+    function folderPlugin(legacyContent: string | null) {
+        const files = new Map<string, TFile>();
+        const contents = new Map<string, string>();
+        if (legacyContent !== null) {
+            const f = new TFile();
+            f.path = REFERENCE_PATH;
+            files.set(REFERENCE_PATH, f);
+            contents.set(REFERENCE_PATH, legacyContent);
+        }
+        const calls = { created: [] as string[], opened: [] as string[], folders: [] as string[] };
+        const plugin = {
+            settings: { randomnessFolder: "TTRPG/Randomness", generatorRoot: "" },
+            app: {
+                vault: {
+                    getAbstractFileByPath: (p: string) =>
+                        files.get(p) ?? (calls.folders.includes(p) ? {} : null),
+                    adapter: { exists: async (p: string) => files.has(p) || calls.folders.includes(p) },
+                    createFolder: async (p: string) => {
+                        calls.folders.push(p);
+                    },
+                    read: async (f: TFile) => contents.get(f.path) ?? "",
+                    create: async (p: string, c: string) => {
+                        const f = new TFile();
+                        f.path = p;
+                        files.set(p, f);
+                        contents.set(p, c);
+                        calls.created.push(p);
+                    },
+                    modify: async (f: TFile, c: string) => {
+                        contents.set(f.path, c);
+                    },
+                },
+                fileManager: {
+                    renameFile: async (f: TFile, to: string) => {
+                        files.delete(f.path);
+                        contents.set(to, contents.get(f.path) ?? "");
+                        f.path = to;
+                        files.set(to, f);
+                    },
+                },
+                workspace: {
+                    openLinkText: async (link: string) => {
+                        calls.opened.push(link);
+                    },
+                },
+            },
+        } as unknown as RandomnessPlugin;
+        return { plugin, calls, files, contents };
+    }
+    const NEW = "TTRPG/Randomness/Randomness Reference.md";
+
+    test("a root-level note from the old layout is moved in, not duplicated", async () => {
+        const { plugin, calls, files, contents } = folderPlugin(referenceFileContent());
+        await openReferenceView(plugin);
+        expect(files.has(REFERENCE_PATH)).toBe(false);
+        expect(files.has(NEW)).toBe(true);
+        expect(calls.created).toEqual([]);
+        expect(calls.opened).toEqual([NEW]);
+        expect(contents.get(NEW)).toContain(REFERENCE_VERSION);
+        expect(calls.folders).toEqual(["TTRPG", "TTRPG/Randomness"]);
+    });
+
+    test("no old note → created inside the Randomness folder", async () => {
+        const { plugin, calls } = folderPlugin(null);
+        await openReferenceView(plugin);
+        expect(calls.created).toEqual([NEW]);
+        expect(calls.opened).toEqual([NEW]);
+    });
+});
+
 describe("reference content sanity", () => {
     test("no escaped fences or stray template-literal escapes", () => {
         expect(REFERENCE_MARKDOWN).not.toMatch(/\\`\\`\\`/);

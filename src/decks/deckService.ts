@@ -2,7 +2,7 @@
  * Deck service — the vault-facing side of persistent decks.
  *
  * Owns:
- *   - Discovery of folder decks under `<Generator Root>/Decks/`.
+ *   - Discovery of folder decks under the Decks folder (src/paths.ts).
  *   - Loading a deck folder: card images + optional .rdm text +
  *     deck.json (settings + state), paired via deckModel.buildCards.
  *   - Debounced persistence of deck.json back into the deck folder
@@ -20,6 +20,7 @@ import { Notice, TFile, TFolder } from "obsidian";
 import { parseGeneratorFile } from "../engine/fileParser";
 import { Evaluator } from "../engine/evaluator";
 import { isGeneratorPath } from "../generatorFormat";
+import { decksFolder } from "../paths";
 import {
     DeckCard,
     DeckFileJson,
@@ -148,10 +149,24 @@ export class DeckService {
 
     // ── Discovery ───────────────────────────────────────────────────
 
-    /** `<Generator Root>/Decks`, or `Decks` when no root is set. */
+    /**
+     * `<Randomness folder>/Decks`; on a legacy install (no Randomness
+     * folder) `<Generator root>/Decks`, or `Decks`. See src/paths.ts.
+     */
     decksFolderPath(): string {
-        const root = this.plugin.settings.generatorRoot?.trim() ?? "";
-        return root === "" ? "Decks" : `${root}/Decks`;
+        return decksFolder(this.plugin.settings);
+    }
+
+    /**
+     * The folder settings changed (or content was moved): every cached
+     * deck is keyed by its old path, so drop them all and tell the
+     * Decks tab / inline spans to re-list. Pending deck.json saves are
+     * flushed first so draws made just before the move aren't lost.
+     */
+    async resetForFolderChange(): Promise<void> {
+        await this.flush();
+        this.cache.clear();
+        this.notify();
     }
 
     /** List all folder decks (loads/caches each). */

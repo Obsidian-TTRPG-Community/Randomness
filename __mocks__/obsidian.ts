@@ -499,7 +499,12 @@ export class Setting {
         return this;
     }
     addButton(cb: (button: ButtonComponent) => void): this {
-        cb(new ButtonComponent());
+        const b = new ButtonComponent();
+        cb(b);
+        // Attach so tests can find buttons by text in the container.
+        if (typeof this.settingEl.appendChild === "function") {
+            this.settingEl.appendChild(b.buttonEl);
+        }
         return this;
     }
     addExtraButton(cb: (button: ExtraButtonComponent) => void): this {
@@ -594,6 +599,9 @@ export class TextAreaComponent {
 
 export class ToggleComponent {
     setValue(_value: boolean): this {
+        return this;
+    }
+    setDisabled(_disabled: boolean): this {
         return this;
     }
     onChange(_cb: (value: boolean) => void): this {

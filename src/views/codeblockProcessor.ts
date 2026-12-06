@@ -26,6 +26,7 @@
  * it.
  */
 
+import { generatorsFolder } from "../paths";
 import {
     MarkdownPostProcessorContext,
     MarkdownRenderChild,
@@ -201,7 +202,7 @@ class RandomnessCodeblockChild extends MarkdownRenderChild {
         const prefetch = await prefetchUseGraph({
             entryPath: virtualPath,
             entrySource: this.source,
-            generatorRoot: settings.generatorRoot || undefined,
+            generatorRoot: generatorsFolder(settings) || undefined,
             source: asyncSource,
             basenameResolver,
         });
@@ -209,7 +210,7 @@ class RandomnessCodeblockChild extends MarkdownRenderChild {
         // Step 2: synchronous resolve.
         const bundle = resolveBundle(virtualPath, this.source, {
             callerDir: dirOf(notePath),
-            generatorRoot: settings.generatorRoot || undefined,
+            generatorRoot: generatorsFolder(settings) || undefined,
             source: prefetch.source,
             basenameResolver,
         });
@@ -247,7 +248,7 @@ class RandomnessCodeblockChild extends MarkdownRenderChild {
                 resolveTableName: (n) =>
                     this.plugin.vaultIndex.resolveTable(n),
                 source: asyncSource,
-                generatorRoot: settings.generatorRoot || undefined,
+                generatorRoot: generatorsFolder(settings) || undefined,
             });
             if (discovered.length > 0) {
                 extras = [...bundle.extras, ...discovered];

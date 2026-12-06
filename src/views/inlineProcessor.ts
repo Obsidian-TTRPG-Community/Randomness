@@ -23,6 +23,7 @@
  * rather than a whole codeblock source.
  */
 
+import { generatorsFolder } from "../paths";
 import {
     Editor,
     MarkdownPostProcessorContext,
@@ -592,7 +593,7 @@ export async function evaluateInlineExpression(
     const prefetch = await prefetchUseGraph({
         entryPath: notePath,
         entrySource: noteSource,
-        generatorRoot: settings.generatorRoot || undefined,
+        generatorRoot: generatorsFolder(settings) || undefined,
         source: asyncSource,
         basenameResolver,
         extraUses: direct !== null ? [direct.fileRef] : undefined,
@@ -636,7 +637,7 @@ export async function evaluateInlineExpression(
         notePath,
         noteSource,
         source: syncSource,
-        generatorRoot: settings.generatorRoot || undefined,
+        generatorRoot: generatorsFolder(settings) || undefined,
         basenameResolver,
         tagFiles: tagLookup,
         tagFrontmatter: makeTagFrontmatterLookup(plugin),
@@ -654,7 +655,7 @@ export async function evaluateInlineExpression(
             alreadyLoaded: bundle.loadedPaths,
             resolveTableName: (n) => plugin.vaultIndex.resolveTable(n),
             source: asyncSource,
-            generatorRoot: settings.generatorRoot || undefined,
+            generatorRoot: generatorsFolder(settings) || undefined,
         });
         if (discovered.length > 0) {
             extras = [...bundle.extras, ...discovered];

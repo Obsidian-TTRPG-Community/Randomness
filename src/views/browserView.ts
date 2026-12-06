@@ -18,6 +18,7 @@
  * sanitiser, then made copyable.
  */
 
+import { generatorsFolder } from "../paths";
 import { isGeneratorPath } from "../generatorFormat";
 import {
     ItemView,
@@ -304,7 +305,8 @@ export class BrowserView extends ItemView implements HoverParent {
      * Re-scan the vault for .ipt files and re-render the list.
      * Called on first open and from the Reload button.
      */
-    private async refresh(): Promise<void> {
+    /** Re-scan generators (also called by settings when folders change). */
+    async refresh(): Promise<void> {
         if (!this.root) return;
         this.renderLoading();
         this.discoveries = await discoverGenerators(this.plugin);
@@ -490,8 +492,8 @@ export class BrowserView extends ItemView implements HoverParent {
         clearElement(list);
 
         const settings = this.plugin.settings;
-        const rootDesc = settings.generatorRoot
-            ? `under "${settings.generatorRoot}"`
+        const rootDesc = generatorsFolder(settings)
+            ? `under "${generatorsFolder(settings)}"`
             : "across the vault";
 
         // Empty discovery state.
@@ -522,7 +524,7 @@ export class BrowserView extends ItemView implements HoverParent {
 
         const fullTree = buildFolderTree(
             fileInfos,
-            settings.generatorRoot ?? ""
+            generatorsFolder(settings)
         );
 
         // If filter is non-empty, build a filtered tree AND auto-expand
@@ -1365,7 +1367,7 @@ export async function discoverGenerators(
     plugin: RandomnessPlugin
 ): Promise<DiscoveryResult[]> {
     const { vault } = plugin.app;
-    const root = plugin.settings.generatorRoot ?? "";
+    const root = generatorsFolder(plugin.settings);
 
     // Collect candidate file paths. We use vault.getFiles() which
     // returns every TFile in the vault, then filter by extension and
@@ -1462,12 +1464,12 @@ export async function rollTable(
     const prefetch = await prefetchUseGraph({
         entryPath: filePath,
         entrySource: source,
-        generatorRoot: settings.generatorRoot || undefined,
+        generatorRoot: generatorsFolder(settings) || undefined,
         source: asyncSource,
     });
     const bundle = resolveBundle(filePath, source, {
         callerDir: dirOf(filePath),
-        generatorRoot: settings.generatorRoot || undefined,
+        generatorRoot: generatorsFolder(settings) || undefined,
         source: prefetch.source,
     });
     // Browser rolls are explicit clicks, so persistent deck draws

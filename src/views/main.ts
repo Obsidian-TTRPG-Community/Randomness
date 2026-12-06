@@ -10,6 +10,7 @@
  *   - Own the PreviewRegistry shared across inline processors.
  */
 
+import { generatorsFolder } from "../paths";
 import { Plugin, Notice, TFile } from "obsidian";
 import { installEditorSafeGuard } from "./editorSafeControls";
 import { inlineRollLivePreview } from "./livePreviewExtension";
@@ -38,6 +39,11 @@ import { registerBrowserView } from "./browserView";
 import { HOVER_LINK_SOURCE } from "./obsidianLinks";
 import { openReferenceView } from "./referenceView";
 import { isGeneratorPath } from "../generatorFormat";
+import {
+    ensureFolder,
+    FRESH_INSTALL_FOLDER,
+    looksLikeFreshInstall,
+} from "../folderMoves";
 import { TableAutocomplete } from "./tableAutocomplete";
 import { createApi, RandomnessAPI } from "../api";
 import { VaultIndex } from "../resolver/vaultIndex";
@@ -188,7 +194,7 @@ export default class RandomnessPlugin extends Plugin {
                     );
                 },
             },
-            () => this.settings.generatorRoot || ""
+            () => generatorsFolder(this.settings) || ""
         );
         // Invalidate on any structural change to an .ipt file. The
         // rescan is deferred to the next lookup (cheap invalidate now,
@@ -326,6 +332,18 @@ export default class RandomnessPlugin extends Plugin {
     async loadSettings(): Promise<void> {
         const stored = (await this.loadData()) as Partial<RandomnessSettings> | null;
         this.settings = Object.assign({}, DEFAULT_SETTINGS, stored ?? {});
+        // Fresh install (no data.json yet): adopt the Randomness-folder
+        // layout. Existing installs keep randomnessFolder "" and with
+        // it every pre-1.29 location — see src/paths.ts.
+        if (stored === null || stored === undefined) {
+            if (await looksLikeFreshInstall(this.app)) {
+                this.settings.randomnessFolder = FRESH_INSTALL_FOLDER;
+            }
+            // Persist the decision either way, so this check runs once
+            // and a later change to DEFAULT_SETTINGS can never flip an
+            // install's layout under it.
+            await this.saveSettings();
+        }
         // Dice Roller compat is a LIVE decision (diceCompatEnabled),
         // never baked into saved data — 1.3.0 draft builds baked the
         // computed default under the old `diceRollerCompat` key, and
@@ -459,21 +477,16 @@ export default class RandomnessPlugin extends Plugin {
     }
 
     /**
-     * Create a starter .rdm file (in the Generator root when set,
-     * else the vault root) with a unique name, and open it.
+     * Create a starter .rdm file (in the Generators folder — see
+     * src/paths.ts — or the vault root on a legacy install) with a unique name, and open it.
      */
     private async createGeneratorFile(): Promise<void> {
         const { vault, workspace } = this.app;
-        const root = this.settings.generatorRoot?.trim() ?? "";
-        if (root !== "") {
-            try {
-                if (!(await vault.adapter.exists(root))) {
-                    await vault.createFolder(root);
-                }
-            } catch {
-                // Best effort; creation below will surface real errors.
-            }
-        }
+        const root = generatorsFolder(this.settings);
+        // Nested on fresh installs (Randomness/Generators) — make
+        // every missing level. Best effort; vault.create below will
+        // surface any real error.
+        await ensureFolder(this.app, root);
         const dir = root === "" ? "" : root + "/";
         let path = `${dir}New Generator.rdm`;
         for (let n = 2; vault.getAbstractFileByPath(path) !== null; n++) {

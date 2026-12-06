@@ -57,6 +57,6 @@ one of them opens in Randomness without you changing anything
 
 For a curated pile of them, click **Settings → Randomness →
 Browse community generators**. Or search the web for "inspiration
-pad" tables and drop the files into your Generator root folder.
+pad" tables and drop the files into your Generators folder.
 
 That's the tour. Go roll something. 🎲
