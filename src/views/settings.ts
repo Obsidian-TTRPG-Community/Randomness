@@ -360,17 +360,62 @@ export class RandomnessSettingsTab extends PluginSettingTab {
             } catch {
                 installed = false;
             }
+            // Installed before the Randomness folder was set (or by hand
+            // somewhere else): offer to bring it in. Reinstall does the
+            // same move first, so it never leaves a 7 MB duplicate behind.
+            const rf = randomnessFolder(this.plugin.settings);
+            const misplaced =
+                installed &&
+                rf !== "" &&
+                packPath !== freshPackPath &&
+                !packPath.startsWith(rf + "/");
+            const bringIn = async (): Promise<void> => {
+                const outcome = await moveItem(this.plugin.app, {
+                    label: "Portrait pack",
+                    from: packPath,
+                    to: freshPackPath,
+                });
+                if (outcome === "moved") {
+                    this.plugin.settings.portraitPackPath = freshPackPath;
+                    await this.plugin.saveSettings();
+                    this.plugin.portraits.invalidate();
+                }
+                return void outcome;
+            };
             packSetting.setDesc(
                 installed
                     ? `Installed ✓ (${detail}, in "${packPath}") — portrait ` +
                           "codeblocks, inline portraits, the roller and the " +
-                          "builder are active."
+                          "builder are active." +
+                          (misplaced
+                              ? ` It's outside your Randomness folder — Move ` +
+                                `puts it in "${freshPackPath}" (Reinstall ` +
+                                "does too)."
+                              : "")
                     : "Rollable character portraits: seeded faces with names, " +
                           "used by codeblocks, inline spans, the roller pane " +
                           "and templates. One click — downloads the art " +
                           `(~7 MB) into "${packPath}" and switches the ` +
                           "portrait features on."
             );
+            if (misplaced) {
+                packSetting.addButton((btn) =>
+                    btn.setButtonText("Move").onClick(async () => {
+                        btn.setDisabled(true);
+                        await bringIn();
+                        const ok =
+                            this.plugin.settings.portraitPackPath === freshPackPath;
+                        new Notice(
+                            ok
+                                ? `Portrait pack moved to "${freshPackPath}".`
+                                : `Couldn't move the pack — "${freshPackPath}" ` +
+                                      "may already exist.",
+                            8000
+                        );
+                        this.display();
+                    })
+                );
+            }
             packSetting.addButton((btn) =>
                 btn
                     .setButtonText(installed ? "Reinstall" : "Install")
@@ -384,6 +429,13 @@ export class RandomnessSettingsTab extends PluginSettingTab {
                             const url =
                                 this.plugin.settings.portraitPackUrl ||
                                 OFFICIAL_PACK_URL;
+                            if (misplaced) {
+                                // Move what's there first (links follow),
+                                // then refresh it in its new home.
+                                await bringIn();
+                                packPath = freshPackPath;
+                                await ensureFolder(this.plugin.app, packPath);
+                            }
                             const n = await installPackFromUrl(
                                 this.plugin,
                                 url,
@@ -957,6 +1009,7 @@ export class RandomnessSettingsTab extends PluginSettingTab {
         this.folderSnapshot = {
             randomnessFolder: settings.randomnessFolder,
             generatorRoot: settings.generatorRoot,
+            portraitPackPath: settings.portraitPackPath,
         };
         const rf = randomnessFolder(settings);
         const vault = this.plugin.app.vault;
@@ -1109,6 +1162,7 @@ export class RandomnessSettingsTab extends PluginSettingTab {
         const after: FolderSettings = {
             randomnessFolder: this.plugin.settings.randomnessFolder,
             generatorRoot: this.plugin.settings.generatorRoot,
+            portraitPackPath: this.plugin.settings.portraitPackPath,
         };
         const same =
             randomnessFolder(before) === randomnessFolder(after) &&
@@ -1170,13 +1224,15 @@ export class RandomnessSettingsTab extends PluginSettingTab {
             }
         }
         if (moved.length > 0) {
-            // The portrait pack path is recorded, not derived — follow it.
-            const pack = this.plugin.settings.portraitPackPath;
-            const rebased = rebasePath(pack, moved);
-            if (rebased !== pack) {
-                this.plugin.settings.portraitPackPath = rebased;
-                await this.plugin.saveSettings();
+            // Recorded paths don't re-derive — make them follow the move:
+            // the portrait pack, and an explicit Generators folder that
+            // sat inside a renamed Randomness folder.
+            const st = this.plugin.settings;
+            st.portraitPackPath = rebasePath(st.portraitPackPath, moved);
+            if (st.generatorRoot !== "") {
+                st.generatorRoot = rebasePath(st.generatorRoot, moved);
             }
+            await this.plugin.saveSettings();
             await this.afterFoldersChanged();
         }
         new Notice(

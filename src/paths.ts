@@ -30,6 +30,8 @@
 export interface FolderSettings {
     randomnessFolder?: string;
     generatorRoot?: string;
+    /** Recorded (not derived) — where the portrait pack was installed. */
+    portraitPackPath?: string;
 }
 
 export const GENERATORS_SUBFOLDER = "Generators";
@@ -121,6 +123,27 @@ export function portraitPackInstallFolder(s: FolderSettings | null | undefined):
     return joinFolder(root, PORTRAIT_PACK_SUBFOLDER);
 }
 
+/**
+ * True when `path` is a place the plugin itself installed the portrait
+ * pack under settings `s` — its current install folder, the pre-1.29
+ * one for the same Generator root, or the very first default, the
+ * vault-root `fantasy_ink_parts_pack`. A pack the user put somewhere else by
+ * hand is theirs, and is never offered for a move.
+ */
+export function isPluginPackLocation(
+    path: string | undefined,
+    s: FolderSettings | null | undefined
+): boolean {
+    const p = cleanFolder(path);
+    if (p === "") return false;
+    return (
+        p === portraitPackInstallFolder(s) ||
+        // where the pre-1.29 layout would have put it for this root
+        p === portraitPackInstallFolder({ generatorRoot: s?.generatorRoot }) ||
+        p === PORTRAIT_PACK_SUBFOLDER
+    );
+}
+
 /** Fantasy Hub generators (templates follow Templater's folder when set). */
 export function fantasyHubFolder(s: FolderSettings | null | undefined): string {
     return joinFolder(generatorsFolder(s) || GENERATORS_SUBFOLDER, "fantasy-hub");
@@ -153,6 +176,14 @@ export function relocationsBetween(
         ["Randomness Reference", referencePath],
     ];
     const out: Relocation[] = [];
+    // The portrait pack's location is recorded, not derived, so it gets
+    // its own entry — but only for a pack the plugin installed.
+    const pack = cleanFolder(before?.portraitPackPath);
+    const packTo = portraitPackInstallFolder(after);
+    const packMoves =
+        isPluginPackLocation(pack, before) &&
+        pack !== packTo &&
+        !packTo.startsWith(pack + "/");
     for (const [label, fn] of pairs) {
         const from = fn(before);
         const to = fn(after);
@@ -161,6 +192,12 @@ export function relocationsBetween(
         // would be the vault-root case in disguise for Generators).
         if (to.startsWith(from + "/")) continue;
         out.push({ label, from, to });
+    }
+    // (A pack inside another moved folder — a legacy Generator root —
+    // is still listed: nested-first ordering below moves it to its own
+    // place before its parent folder goes.)
+    if (packMoves) {
+        out.push({ label: "Portrait pack", from: pack, to: packTo });
     }
     // Nested sources first: with a legacy Generator root, Decks lives
     // INSIDE the Generators folder (`Gens/Decks`). Moving Generators

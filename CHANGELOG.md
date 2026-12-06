@@ -2,6 +2,21 @@
 
 All notable changes to the Randomness plugin.
 
+## 1.29.1
+
+### Fixed
+- **The portrait pack now moves with the Randomness folder.** In
+  1.29.0 a pack installed before you set the folder (e.g.
+  `Generators/fantasy_ink_parts_pack` at the vault root) was never
+  offered for a move, and **Reinstall** re-downloaded it into the old
+  place. The move offer now includes a pack the plugin installed; the
+  pack setting shows a **Move** button while it's outside the
+  Randomness folder, and Reinstall moves it in first instead of
+  leaving a second copy. A pack you placed yourself is left alone.
+- **Renaming the Randomness folder no longer strands a filled-in
+  Generators folder.** If the Generators folder pointed inside the
+  old Randomness folder, it now follows the move.
+
 ## 1.29.0
 
 ### Added

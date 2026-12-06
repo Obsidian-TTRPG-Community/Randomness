@@ -153,6 +153,53 @@ describe("relocations", () => {
         expect(wholeFolderMove({ randomnessFolder: "A" }, { randomnessFolder: "A/B" })).toBeNull();
     });
 
+    test("a plugin-installed portrait pack is offered for a move", () => {
+        // Josh's vault: legacy, blank root → pack in Generators/ at the root.
+        const r = relocationsBetween(
+            { randomnessFolder: "", generatorRoot: "", portraitPackPath: "Generators/fantasy_ink_parts_pack" },
+            { randomnessFolder: "z_Assets/Randomness", generatorRoot: "" }
+        );
+        expect(r).toContainEqual({
+            label: "Portrait pack",
+            from: "Generators/fantasy_ink_parts_pack",
+            to: "z_Assets/Randomness/Portraits/fantasy_ink_parts_pack",
+        });
+        // The very first default (vault root) counts as ours too.
+        const r2 = relocationsBetween(
+            { portraitPackPath: "fantasy_ink_parts_pack" },
+            { randomnessFolder: "R" }
+        );
+        expect(r2.map((x) => x.label)).toContain("Portrait pack");
+    });
+
+    test("a hand-placed pack is left alone", () => {
+        const r = relocationsBetween(
+            { portraitPackPath: "Art/my pack" },
+            { randomnessFolder: "R" }
+        );
+        expect(r.map((x) => x.label)).not.toContain("Portrait pack");
+    });
+
+    test("a pack inside a moving Generator root moves before its parent", () => {
+        const r = relocationsBetween(
+            { generatorRoot: "Gens", portraitPackPath: "Gens/fantasy_ink_parts_pack" },
+            { randomnessFolder: "R", generatorRoot: "" }
+        );
+        const labels = r.map((x) => x.label);
+        expect(labels.indexOf("Portrait pack")).toBeLessThan(labels.indexOf("Generators"));
+        expect(r.find((x) => x.label === "Portrait pack")!.to).toBe(
+            "R/Portraits/fantasy_ink_parts_pack"
+        );
+    });
+
+    test("rebasePath keeps an explicit Generators folder pointing at the renamed folder", () => {
+        expect(
+            rebasePath("A/Randomness/Generators", [
+                { label: "Randomness folder", from: "A/Randomness", to: "B/Randomness" },
+            ])
+        ).toBe("B/Randomness/Generators");
+    });
+
     test("rebasePath follows a moved folder (portrait pack path)", () => {
         const moves = [{ label: "x", from: "Gens", to: "Randomness" }];
         expect(rebasePath("Gens/fantasy_ink_parts_pack", moves)).toBe(

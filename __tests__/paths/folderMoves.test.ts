@@ -167,6 +167,20 @@ describe("pendingMoves", () => {
             { label: "Randomness folder", from: "Randomness", to: "TTRPG/Randomness", blocked: false },
         ]);
     });
+    test("renaming the folder also offers a pack that sits outside it", async () => {
+        const { app } = fakeApp([
+            "Randomness/Decks/Tarot/deck.json",
+            "Generators/fantasy_ink_parts_pack/manifest.json",
+        ]);
+        const moves = await pendingMoves(
+            app,
+            { randomnessFolder: "Randomness", portraitPackPath: "Generators/fantasy_ink_parts_pack" },
+            { randomnessFolder: "TTRPG/Randomness" }
+        );
+        expect(moves.map((m) => m.label)).toEqual(["Randomness folder", "Portrait pack"]);
+        expect(moves[1].to).toBe("TTRPG/Randomness/Portraits/fantasy_ink_parts_pack");
+    });
+
     test("whole-folder destination taken → falls back to item by item, flagged", async () => {
         const { app } = fakeApp([
             "Randomness/Decks/Tarot/deck.json",

@@ -2085,7 +2085,10 @@ reference** row, **Install the guide** the button on
   anything you leave behind stays in your vault, but the Decks tab
   and the browser only look in the new place. An item whose
   destination already exists is listed but can't be moved (no
-  merging).
+  merging). A portrait pack the plugin installed is offered too (a
+  pack you placed somewhere yourself is left alone), and a filled-in
+  **Generators folder** inside a renamed Randomness folder is updated
+  to follow it.
 
   Blank keeps the original layout: decks in
   `<Generators folder>/Decks/` (or `Decks/` at the vault root), the
@@ -2170,7 +2173,10 @@ Buttons rather than settings. Nothing is downloaded until clicked.
   Randomness folder set: `<Generators folder>/fantasy_ink_parts_pack`,
   or `Generators/fantasy_ink_parts_pack`). There is no folder field
   to fill in: the plugin records where the pack landed, and updates
-  the record if you move it with the Randomness folder.
+  the record if you move it with the Randomness folder. A pack
+  installed outside your Randomness folder gets a **Move** button
+  that brings it in; **Reinstall** moves it first too, so you never
+  end up with two copies.
 - **Install Fantasy Hub content** — the bundled generator library.
 - **Example decks** — Playing cards, Tarot, or Weather, each
   downloaded into the Decks folder on click.

@@ -140,7 +140,16 @@ export async function pendingMoves(
         hasContent(app.vault.getAbstractFileByPath(whole.from)) &&
         !(await exists(app, whole.to))
     ) {
-        return [{ ...whole, blocked: false }];
+        // Anything that lives OUTSIDE the old Randomness folder but still
+        // changes location (a portrait pack installed before the folder
+        // existed) is offered alongside.
+        const extra: PendingMove[] = [];
+        for (const r of relocationsBetween(before, after)) {
+            if (r.from === whole.from || r.from.startsWith(whole.from + "/")) continue;
+            if (!hasContent(app.vault.getAbstractFileByPath(r.from))) continue;
+            extra.push({ ...r, blocked: await exists(app, r.to) });
+        }
+        return [{ ...whole, blocked: false }, ...extra];
     }
     const out: PendingMove[] = [];
     for (const r of relocationsBetween(before, after)) {
