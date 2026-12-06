@@ -2,7 +2,7 @@
 
 All notable changes to the Randomness plugin.
 
-## Unreleased
+## 1.29.0
 
 ### Added
 - **One Randomness folder for everything the plugin creates.**
